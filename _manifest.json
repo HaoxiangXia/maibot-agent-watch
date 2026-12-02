@@ -1,0 +1,40 @@
+{
+  "manifest_version": 2,
+  "id": "github.haoxiangxia.agent-watch",
+  "plugin_type": "extension",
+  "version": "2.0.0",
+  "name": "麦麦监工 (Agent Watch)",
+  "description": "被动监听外部 OMP 与 AGY 会话，通过 QQ 私聊提醒任务结果、异常和人工介入，并提供 /watch 状态查询",
+  "author": {
+    "name": "HaoxiangXia",
+    "url": "https://github.com/HaoxiangXia"
+  },
+  "license": "GPL-3.0-or-later",
+  "urls": {
+    "repository": "https://github.com/HaoxiangXia/maibot-agent-watch",
+    "homepage": "https://github.com/HaoxiangXia/maibot-agent-watch",
+    "documentation": "https://github.com/HaoxiangXia/maibot-agent-watch/blob/main/README.md",
+    "issues": "https://github.com/HaoxiangXia/maibot-agent-watch/issues"
+  },
+  "changelog": "CHANGELOG.md",
+  "host_application": {
+    "min_version": "1.3.0",
+    "max_version": "1.4.99"
+  },
+  "sdk": {
+    "min_version": "2.0.0",
+    "max_version": "2.99.99"
+  },
+  "dependencies": [],
+  "capabilities": [
+    "send.text",
+    "chat.open_session",
+    "api.call"
+  ],
+  "i18n": {
+    "default_locale": "zh-CN",
+    "supported_locales": [
+      "zh-CN"
+    ]
+  }
+}

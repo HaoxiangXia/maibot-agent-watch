@@ -1,0 +1,16 @@
+# 麦麦监工 (Agent Watch)
+[plugin]
+enabled = true
+config_version = "2.0.0"
+
+[notification]
+# 关闭时暂停本地监听与桥接部署。
+watch_external_sessions = true
+# 留空自动使用当前用户的 maibot-agent-watch 私有目录。
+bridge_socket_path = ""
+# 私聊接收人 QQ 号。留空时仍监听会话，可用 /watch 查询状态。
+notify_user_id = ""
+# 通知中每项摘要的字符上限。0 表示只保留通知标题与会话标识。
+max_notice_length = 200
+# 相同持续异常的提醒间隔（秒）。0 表示关闭冷却。
+error_renotify_seconds = 300
