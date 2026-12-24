@@ -186,7 +186,7 @@ function finalResult(assistant: Message | undefined): Record<string, unknown> {
     const prefix = errorStatus >= 400 && errorStatus <= 599 ? `HTTP ${errorStatus} · ` : "";
     return { status: "error", errors: [`${prefix}${error || "OMP 未提供异常详情"}`] };
   }
-  return { status: "completed", content: contentText(assistant?.content, 2000) };
+  return { status: "completed", content: contentText(assistant?.content, 4000) };
 }
 
 export default function agentWatchBridge(pi: ExtensionAPI): void {

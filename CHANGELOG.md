@@ -1,8 +1,35 @@
 # Changelog
 
+## [2.1.0] - 2026-12-24
+
+### 新增与优化
+
+- **智能自适应暖纸风渲染（`renderer.py`）**
+  - 新增 `notification.render_mode`（默认 `"auto"`，可选 `"auto"` / `"image"` / `"text"`）：在 `auto` 模式下，正文超过 200 字或包含代码块、表格、标题、列表、引用时渲染为暖纸风 PNG 卡片；其余简短消息走结构化纯文本清洗，保留换行且便于复制搜索。
+  - 采用 Claude 网页版风格的纯色暖纸（`#FAF9F5`）排版：衬线正文 + 无衬线元信息与学术三线表（无竖线）+ 低饱和印刷语法高亮（复用 `markdown-it-py` 与 `Pygments` 离线高亮，禁用原始 HTML 解析）。
+  - 修复 `file:///` Markdown 链接被 `markdown-it-py` 默认拦截导致样式丢失的问题，兼容嵌套反引号写法与含空格路径，统一渲染为暖陶土色下划线链接样式；纯文本模式同步优化嵌套链接清洗。
+- **自动分页与放宽上游长度上限**
+  - 新增 `notification.max_image_length`（默认 `1700`），长回复按段落、表格与代码块自动切分为多张暖纸图（最多 5 页），跨页自动闭合/重开代码块并重复表头。
+  - 在保持 16 KB 帧上限不变的前提下，将 OMP 与 Codex/Claude 桥接的正文上限放宽至 4000 字（CLI 异常放宽至 1000 字），AGY 预览读取放宽至 8000 字。
+- **页眉工作区名与任务用时统计**
+  - 左上角单排展示「工作区末尾目录名 · 来源 · 会话 ID」，三项采用一致的浅色常规字重，避免暴露完整本机路径且不换行。
+  - 右下角展示本轮任务用时（`1 h 05 m 06 s` / `5 m 06 s` / `6 s`）；AGY 优先从 `transcript.jsonl` 尾部提取最近一条 `USER_EXPLICIT / USER_INPUT` 时间戳计算端到端耗时，解决规划与执行多阶段切换导致计时偏短的问题，找不到时自动回退至内存计时。
+- **多级投递降级**
+  - `_manifest.json` 补充 `send.image`、`send.hybrid`、`render.html2png` 能力声明，宿主兼容上限扩展至 `1.5.99`。
+  - 发送链路按 `send.hybrid` → `send.text` + `send.image`（无 `stream_id` 时走 NapCat 图文）→ 结构化纯文本自动降级，确保通知不丢失。
+- **测试**
+  - 新增 `tests/test_render.py` 回归测试，覆盖渲染路由、纯文本清洗、`file:///` 链接与 XSS 拦截、跨页代码块/表格分页、多页投递降级、工作区名、单排页眉与 AGY 端到端耗时追踪。
+
 ## [2.0.0] - 2026-12-02
 
 > 本版本从早期的 `maibot-omp-plugin`（v1.x）全面重构并更名为 **麦麦监工 (Agent Watch)**：彻底剥离宿主机沙盒任务执行链路，专注于多来源外部 AI 会话的轻量监听与即时提醒。
+
+### Codex CLI、Claude Code 与分来源开关
+
+- 新增 Codex CLI 与 Claude Code 命令 Hook，接入会话、轮次、提问、工具审批和终态。两个来源沿用协议 v3 与私有端点发现，转发共用 100ms 预算，始终返回 `{}` 并以 `0` 退出。
+- 为开启的来源自动部署脚本并原子合并 `~/.codex/hooks.json` 或 `~/.claude/settings.json`，保留已有 Hook、禁用标记和其他配置。
+- 在 `[notification]` 增加 `watch_omp`、`watch_agy`、`watch_codex`、`watch_claude`，默认开启，继续受 `watch_external_sessions` 总开关控制。热关闭会清理对应会话并取消待投递提醒，`/watch` 显示四个来源的开关与统计。
+- 增加 CLI 事件映射、转发超时、增量部署、四来源并存和热关闭的回归测试。
 
 ### 全新定位与破坏性变更
 

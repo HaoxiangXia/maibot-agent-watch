@@ -78,35 +78,45 @@ def test_migrates_old_sections_and_flat_configs_without_mutation() -> None:
         "runtime": {"omp_path": "/bin/omp"},
         "security": {"proxy_url": ""},
         "execution": {"export_html": True},
-        "notification": {"watch_external_sessions": False, "bridge_socket_path": "", "notify_user_id": "", "max_notice_length": 0},
-        "omp": {"enabled": True, "notify_user_id": "999", "error_renotify_seconds": 0},
+        "notification": {"watch_external_sessions": False, "watch_omp": False, "bridge_socket_path": "", "notify_user_id": "", "max_notice_length": 0},
+        "omp": {"enabled": True, "notify_user_id": "999", "error_renotify_seconds": 0, "watch_omp": True, "watch_agy": False},
+        "watch_codex": False,
     }
     original = deepcopy(legacy)
     config = monitor.AgentWatchConfig.model_validate(legacy)
     assert legacy == original
     assert config.model_dump() == {
-        "plugin": {"enabled": False, "config_version": "2.0.0"},
+        "plugin": {"enabled": False, "config_version": "2.1.0"},
         "notification": {
             "watch_external_sessions": False,
+            "watch_omp": False,
+            "watch_agy": False,
+            "watch_codex": False,
+            "watch_claude": True,
             "bridge_socket_path": "",
             "notify_user_id": "",
             "max_notice_length": 0,
             "error_renotify_seconds": 0,
+            "render_mode": "auto",
+            "max_image_length": 1700,
         },
     }
     flat = monitor.AgentWatchConfig.model_validate({"omp": {
-        "enabled": False, "watch_external_sessions": False, "max_notice_length": 0,
+        "enabled": False, "watch_external_sessions": False, "watch_claude": False, "max_notice_length": 0,
         "notify_user_id": "", "bridge_socket_path": "/tmp/maibot-omp-bridge.sock", "removed": True,
     }})
     assert not flat.plugin.enabled and not flat.notification.watch_external_sessions
+    assert not flat.notification.watch_claude
     assert flat.notification.max_notice_length == 0
     assert flat.notification.bridge_socket_path == "" and flat.notification.notify_user_id == ""
     defaults = monitor.AgentWatchConfig()
+    assert all(getattr(defaults.notification, f"watch_{source}") for source in monitor._SOURCE_LABELS)
     assert defaults.notification.notify_user_id == ""
     assert defaults.notification.error_renotify_seconds == 300
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("unix_socket_available")
 async def test_socket_permissions_selection_and_endpoint_cleanup(plugin: monitor.AgentWatchPlugin, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     runtime = home / "runtime"
     runtime.mkdir(mode=0o700)
@@ -128,6 +138,7 @@ async def test_socket_permissions_selection_and_endpoint_cleanup(plugin: monitor
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("unix_socket_available")
 async def test_rebind_keeps_old_on_failure_and_only_removes_owned_inodes(plugin: monitor.AgentWatchPlugin, home: Path) -> None:
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as occupied:
         try:
@@ -171,10 +182,14 @@ async def test_rebind_keeps_old_on_failure_and_only_removes_owned_inodes(plugin:
         assert current.endpoint.read_text() == "外部端点已被替换"
 
 
-@pytest.mark.asyncio
-async def test_uid_frame_size_and_malformed_input(plugin: monitor.AgentWatchPlugin, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_rejects_peer_from_another_uid(plugin: monitor.AgentWatchPlugin) -> None:
     credentials = SimpleNamespace(getsockopt=lambda *_: struct.pack("3i", 10, os.getuid() + 1, 10))
     assert not plugin._is_local_peer(SimpleNamespace(get_extra_info=lambda key: credentials))
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("unix_socket_available")
+async def test_rejects_unauthorized_large_and_malformed_frames(plugin: monitor.AgentWatchPlugin, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     try:
         await plugin.on_load()
         binding = plugin._binding
@@ -195,6 +210,7 @@ async def test_uid_frame_size_and_malformed_input(plugin: monitor.AgentWatchPlug
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("unix_socket_available")
 async def test_state_precedes_delivery_and_handles_concurrent_reordering(plugin: monitor.AgentWatchPlugin, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     sending = asyncio.Event()
     release = asyncio.Event()

@@ -1,11 +1,16 @@
 # 麦麦监工 (Agent Watch)
 [plugin]
 enabled = true
-config_version = "2.0.0"
+config_version = "2.1.0"
 
 [notification]
-# 关闭时暂停本地监听与桥接部署。
+# 总开关。关闭时暂停所有来源的监听、通知与桥接部署。
 watch_external_sessions = true
+# 分来源开关。开启总开关后，各来源独立生效。
+watch_omp = true
+watch_agy = true
+watch_codex = true
+watch_claude = true
 # 留空自动使用当前用户的 maibot-agent-watch 私有目录。
 bridge_socket_path = ""
 # 私聊接收人 QQ 号。留空时仍监听会话，可用 /watch 查询状态。
@@ -14,3 +19,7 @@ notify_user_id = ""
 max_notice_length = 200
 # 相同持续异常的提醒间隔（秒）。0 表示关闭冷却。
 error_renotify_seconds = 300
+# 通知渲染模式：auto（复杂 Markdown 或超 200 字出暖纸图）、image（始终出图）、text（仅结构化纯文本）。
+render_mode = "auto"
+# 每页图片卡片正文的字符上限（超出自动分页，最多 5 页）。
+max_image_length = 1700

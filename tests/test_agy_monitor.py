@@ -135,6 +135,7 @@ def test_shared_deadline_covers_parsing_and_discovery(home: Path, monkeypatch: p
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("unix_socket_available")
 async def test_real_hook_discovers_socket_and_tracks_interaction_and_stop(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     instance = monitor.create_plugin()
     instance._plugin_config_instance = monitor.AgentWatchConfig(notification={"notify_user_id": "123456"})
