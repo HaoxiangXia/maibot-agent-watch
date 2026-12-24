@@ -4,10 +4,16 @@ from html import escape
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+import logging
 import re
+
+logger = logging.getLogger("maibot.plugins.agent_watch.renderer")
 
 AUTO_IMAGE_THRESHOLD = 200
 MAX_IMAGE_PAGES = 5
+
+_warned_missing_markdown_it = False
+_warned_missing_pygments = False
 
 _ANSI_ESCAPE = re.compile(r"\x1b(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
 _COMPLEX_MD_PATTERNS = (
@@ -385,10 +391,27 @@ def split_markdown_pages(markdown: str, page_limit: int, max_pages: int = MAX_IM
     return (pages, False)
 
 
+def can_render_markdown() -> bool:
+    """检查 markdown-it-py 是否可用；缺失时仅告警一次。"""
+    global _warned_missing_markdown_it
+    try:
+        import markdown_it  # noqa: F401
+        return True
+    except ImportError:
+        if not _warned_missing_markdown_it:
+            _warned_missing_markdown_it = True
+            logger.warning("缺少 markdown-it-py 依赖，暖纸图片渲染将降级为结构化纯文本；请安装 markdown-it-py")
+        return False
+
+
 def _render_markdown_body(markdown: str) -> str:
+    global _warned_missing_markdown_it, _warned_missing_pygments
     try:
         from markdown_it import MarkdownIt
     except ImportError:
+        if not _warned_missing_markdown_it:
+            _warned_missing_markdown_it = True
+            logger.warning("缺少 markdown-it-py 依赖，暖纸图片渲染将降级为结构化纯文本；请安装 markdown-it-py")
         return f"<pre><code>{escape(markdown)}</code></pre>"
 
     try:
@@ -406,6 +429,9 @@ def _render_markdown_body(markdown: str) -> str:
                 lexer = TextLexer()
             return highlight(code, lexer, formatter)
     except ImportError:
+        if not _warned_missing_pygments:
+            _warned_missing_pygments = True
+            logger.warning("缺少 Pygments 依赖，代码块将以无语法高亮方式渲染")
         _highlight = None  # type: ignore[assignment]
 
     options: Dict[str, Any] = {"html": False, "breaks": True, "linkify": False}

@@ -897,6 +897,7 @@ class AgentWatchPlugin(MaiBotPlugin):
             and config.max_notice_length > 0
             and raw_summary
             and _renderer.should_render_image(raw_summary, config.render_mode, _AUTO_IMAGE_THRESHOLD)
+            and _renderer.can_render_markdown()
         ):
             pages, truncated = _renderer.split_markdown_pages(raw_summary, config.max_image_length)
             workspace = _renderer.workspace_name(notice.cwd or _text(payload.get("cwd")))

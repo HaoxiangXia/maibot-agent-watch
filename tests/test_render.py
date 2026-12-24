@@ -5,7 +5,11 @@ from types import SimpleNamespace
 from typing import Any, Dict
 from unittest.mock import AsyncMock
 
+import builtins
 import json
+import logging
+import re
+import tomllib
 import pytest
 
 import plugin as monitor
@@ -376,3 +380,58 @@ async def test_napcat_fallback_sends_text_and_image_segments(monkeypatch: pytest
     assert action == "adapter.napcat.message.send_private_msg"
     assert params["message"][0]["type"] == "text"
     assert params["message"][1] == {"type": "image", "data": {"file": "base64://SU1B"}}
+
+
+@pytest.mark.asyncio
+async def test_missing_markdown_it_warns_and_falls_back_to_plain_text(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    real_import = builtins.__import__
+
+    def fake_import(name: str, *args: Any, **kwargs: Any) -> Any:
+        if name == "markdown_it" or name.startswith("markdown_it."):
+            raise ImportError("mock missing markdown_it")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    monkeypatch.setattr(renderer, "_warned_missing_markdown_it", False)
+
+    with caplog.at_level(logging.WARNING, logger="maibot.plugins.agent_watch.renderer"):
+        assert not renderer.can_render_markdown()
+        assert not renderer.can_render_markdown()
+
+    warnings = [record.getMessage() for record in caplog.records if "markdown-it-py" in record.getMessage()]
+    assert len(warnings) == 1
+
+    plugin = _make_plugin(html2png_return={"image_base64": "SU1B"})
+    notice = _make_notice(plugin, status="completed", content="## 标题\n- **要点**")
+    await plugin._deliver_notice(notice)
+    plugin.ctx.render.html2png.assert_not_awaited()
+    plugin.ctx.send.hybrid.assert_not_awaited()
+    plugin.ctx.send.text.assert_awaited_once()
+    sent_text = plugin.ctx.send.text.call_args.args[0]
+    assert "【标题】" in sent_text
+    assert "• 要点" in sent_text
+
+
+def test_version_consistency_across_repo_files() -> None:
+    root = Path(__file__).resolve().parent.parent
+    manifest_version = json.loads((root / "_manifest.json").read_text(encoding="utf-8"))["version"]
+    default_config_version = monitor.AgentWatchConfig().plugin.config_version
+    migrated_config_version = monitor.AgentWatchConfig.model_validate({"plugin": {"config_version": "1.0.0"}}).plugin.config_version
+    example_version = tomllib.loads((root / "config.example.toml").read_text(encoding="utf-8"))["plugin"]["config_version"]
+    readme_first_line = (root / "README.md").read_text(encoding="utf-8").splitlines()[0]
+    readme_match = re.search(r"v(\d+\.\d+\.\d+)\s*$", readme_first_line)
+    changelog_text = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    changelog_match = re.search(r"^## \[(\d+\.\d+\.\d+)\]", changelog_text, re.MULTILINE)
+
+    assert readme_match is not None, f"README 标题未找到版本号: {readme_first_line}"
+    assert changelog_match is not None, "CHANGELOG 未找到首个版本标题"
+    assert {
+        manifest_version,
+        default_config_version,
+        migrated_config_version,
+        example_version,
+        readme_match.group(1),
+        changelog_match.group(1),
+    } == {manifest_version}

@@ -25,7 +25,18 @@
     "min_version": "2.0.0",
     "max_version": "2.99.99"
   },
-  "dependencies": [],
+  "dependencies": [
+    {
+      "type": "python_package",
+      "name": "markdown-it-py",
+      "version_spec": ">=3.0.0"
+    },
+    {
+      "type": "python_package",
+      "name": "Pygments",
+      "version_spec": ">=2.15.0"
+    }
+  ],
   "capabilities": [
     "send.text",
     "send.image",
