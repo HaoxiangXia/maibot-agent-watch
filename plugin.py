@@ -143,7 +143,7 @@ class PluginSectionConfig(PluginConfigBase):
     __ui_order__ = 0
 
     enabled: bool = Field(default=True, description="启用会话监听插件", json_schema_extra={"label": "启用插件"})
-    config_version: str = Field(default="2.1.0", description="配置版本号", json_schema_extra={"hidden": True})
+    config_version: str = Field(default="2.1.1", description="配置版本号", json_schema_extra={"hidden": True})
 
 
 class NotificationSectionConfig(PluginConfigBase):
@@ -193,7 +193,7 @@ class AgentWatchConfig(PluginConfigBase):
                         result[name] = values[name]
                         break
             if section == "plugin":
-                result["config_version"] = "2.1.0"
+                result["config_version"] = "2.1.1"
             elif result.get("bridge_socket_path") == "/tmp/maibot-omp-bridge.sock":
                 result["bridge_socket_path"] = ""
             migrated[section] = result
@@ -202,6 +202,11 @@ class AgentWatchConfig(PluginConfigBase):
 
 def _watches_source(config: AgentWatchConfig, source: str) -> bool:
     return config.plugin.enabled and config.notification.watch_external_sessions and getattr(config.notification, f"watch_{source}", False)
+
+
+def _has_valid_recipient(config: AgentWatchConfig) -> bool:
+    recipient = config.notification.notify_user_id.strip()
+    return bool(recipient) and recipient.isascii() and recipient.isdecimal()
 
 
 @dataclass
@@ -278,6 +283,7 @@ class AgentWatchPlugin(MaiBotPlugin):
         self._worker: Optional[asyncio.Task[None]] = None
         self._delivering_source: Optional[str] = None
         self._watching_sources: set[str] = set()
+        self._deployed_sources: set[str] = set()
         self._source_generations = dict.fromkeys(_SOURCE_LABELS, 0)
         self._binding: Optional[_Binding] = None
         self._listener_path: Optional[str] = None
@@ -440,6 +446,7 @@ class AgentWatchPlugin(MaiBotPlugin):
                 await self._stop_monitor()
                 return
             if stopped:
+                self._deployed_sources -= stopped
                 for source in stopped:
                     self._source_generations[source] += 1
                 for key in list(self._external_sessions):
@@ -475,9 +482,11 @@ class AgentWatchPlugin(MaiBotPlugin):
                 "codex": self._deploy_codex_hook,
                 "claude": self._deploy_claude_hook,
             }
-            for source, deploy_hook in deploy.items():
-                if source in started and _watches_source(self.effective_config, source):
-                    deploy_hook()
+            if _has_valid_recipient(self.effective_config):
+                for source, deploy_hook in deploy.items():
+                    if source in enabled and source not in self._deployed_sources and _watches_source(self.effective_config, source):
+                        deploy_hook()
+                        self._deployed_sources.add(source)
 
     async def _stop_worker(self) -> None:
         worker, self._worker = self._worker, None
@@ -492,6 +501,7 @@ class AgentWatchPlugin(MaiBotPlugin):
             await binding.close()
         self._external_sessions.clear()
         self._delivered.clear()
+        self._deployed_sources.clear()
         while not self._notices.empty():
             self._notices.get_nowait()
             self._notices.task_done()
@@ -1081,7 +1091,7 @@ class AgentWatchPlugin(MaiBotPlugin):
 
     @Command("watch", description="查看麦麦监工的会话监听状态", pattern=_COMMAND_PATTERN, permission="public", timeout_ms=30000)
     async def handle_watch(
-        self, event: Any = None, args: Optional[str] = None, stream_id: str = "", group_id: str = "", **kwargs: Any
+        self, event: Any = None, args: Optional[str] = None, stream_id: str = "", group_id: str = "", user_id: str = "", **kwargs: Any
     ) -> Tuple[bool, str, bool]:
         stream_id = _text(stream_id or getattr(event, "stream_id", "") or kwargs.get("stream_id"))
         if isinstance(event, dict):
@@ -1095,6 +1105,17 @@ class AgentWatchPlugin(MaiBotPlugin):
             private = not group and message_info["group_info"] is None
         else:
             private = not group and chat_type in _PRIVATE_CHAT_TYPES
+        user_info = message_info.get("user_info") if isinstance(message_info, dict) else None
+        raw_sender = (
+            user_id
+            or getattr(event, "user_id", "")
+            or metadata.get("user_id", "")
+            or kwargs.get("user_id", "")
+            or (user_info.get("user_id", "") if isinstance(user_info, dict) else "")
+        )
+        sender_id = str(raw_sender).strip() if raw_sender is not None else ""
+        config = self.effective_config
+        authorized_private = private and _has_valid_recipient(config) and sender_id == config.notification.notify_user_id.strip()
         if args is None:
             matched = kwargs.get("matched_groups")
             args = matched.get("args") if isinstance(matched, dict) else None
@@ -1104,7 +1125,7 @@ class AgentWatchPlugin(MaiBotPlugin):
             args = match.group("args") if match else None
         command = _text(args).lower()
         if command in {"", "status"}:
-            response = self._status_text(private)
+            response = self._status_text(authorized_private)
         elif command == "help":
             response = f"{_DISPLAY_NAME}\n/watch 或 /watch status 查看监听状态\n/watch help 查看帮助\n任务与人工确认请在终端处理。"
         else:

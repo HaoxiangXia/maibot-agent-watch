@@ -1,7 +1,7 @@
 # 麦麦监工 (Agent Watch)
 [plugin]
 enabled = true
-config_version = "2.1.0"
+config_version = "2.1.1"
 
 [notification]
 # 总开关。关闭时暂停所有来源的监听、通知与桥接部署。

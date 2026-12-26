@@ -323,7 +323,9 @@ async def test_independent_deployment_and_master_switch(instance, home):
 @pytest.mark.asyncio
 async def test_four_sources_share_session_id_and_report_distinctly(instance):
     async def check_watch(private):
-        _, result, intercepted = await instance.handle_watch(args="status", chat_type="private" if private else "group")
+        _, result, intercepted = await instance.handle_watch(
+            args="status", chat_type="private" if private else "group", user_id="123456" if private else ""
+        )
         assert intercepted
         return result
 

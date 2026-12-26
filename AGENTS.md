@@ -33,7 +33,7 @@
    - Codex 目标配置为 `~/.codex/hooks.json`，Claude Code 目标配置为 `~/.claude/settings.json`。合并时保留已有条目、其他设置与显式禁用标记，使用临时文件原子替换。
 4. **隐私与群聊脱敏**：
    - `notify_user_id` 默认必须为空串 `""`。
-   - `/watch` 在群聊场景下显示监听开关、绑定状态和各来源统计。会话 ID、本机工作目录及 Socket 文件路径只在私聊中显示。
+   - `/watch` 在群聊及非接收人私聊场景下仅显示监听开关、绑定状态和各来源统计。会话 ID、本机工作目录及 Socket 文件路径只在 `notify_user_id` 本人私聊中显示；外部 Hook 自动部署也要求已配置有效的 `notify_user_id`。
 
 ---
 

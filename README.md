@@ -1,4 +1,4 @@
-# 麦麦监工 (Agent Watch) v2.1.0
+# 麦麦监工 (Agent Watch) v2.1.1
 
 > 让麦麦在后台替你盯着终端里的 AI 编程助手，任务做完了、报错了、被取消了，或者卡在等你点确认，第一时间私聊叫你。
 
@@ -23,7 +23,7 @@
   - 渲染或图文发送失败时自动多级降级为逐条发图、NapCat 图文或结构化纯文本。
 - **极简查询命令 `/watch`**
   - `/watch` 或 `/watch status` 显示总开关、Unix Socket 绑定状态、接收人配置情况，以及四个来源各自的开关、活跃会话数和等待会话数。
-  - 群聊显示开关和数量统计。私聊也会显示最近活跃会话的 ID、工作目录与 Socket 路径。
+  - 群聊及非接收人私聊仅显示开关和数量统计；仅 `notify_user_id` 本人私聊时会显示活跃会话 ID、工作目录与 Socket 路径。
   - `/watch help`：显示简短命令说明。
 
 ---
@@ -32,7 +32,7 @@
 
 ```text
 maibot_agent_watch/
-├── _manifest.json          # 插件清单（v2.1.0，extension 类型）
+├── _manifest.json          # 插件清单（v2.1.1，extension 类型）
 ├── plugin.py               # 插件主体：配置迁移、桥接部署、Socket 服务端、状态机、私聊投递与 /watch 命令
 ├── renderer.py             # Markdown 结构化纯文本清洗、自动分页与暖纸风 HTML 卡片模板
 ├── maibot-bridge.ts        # OMP 原生扩展（插件加载时自动同步到 ~/.omp/agent/extensions/）
@@ -68,7 +68,7 @@ maibot_agent_watch/
    ```toml
    [plugin]
    enabled = true
-   config_version = "2.1.0"
+   config_version = "2.1.1"
 
    [notification]
    watch_external_sessions = true
@@ -87,7 +87,7 @@ maibot_agent_watch/
    > `notify_user_id` 留空时，插件仍会正常监听并可通过 `/watch` 查询状态，只是不会往外发私聊通知。
 
 3. **启动 MaiBot 并重新打开外部会话**
-   - 插件会部署已开启来源的桥接脚本。启用此前关闭的来源时，配置热更新也会完成部署。
+   - 插件仅在配置了有效的 `notify_user_id`（纯数字 QQ 号）后，才会部署已开启来源的桥接脚本并增量合并外部配置。启用此前关闭的来源或首次填写接收人时，配置热更新会自动完成部署。
    - 增量合并会保留用户已有 Hook、设置与禁用标记。Codex CLI 若提示 Hook 尚未受信任，可在 `/hooks` 中检查并确认麦麦监工的命令。
 
    | 来源 | 部署脚本 | 增量合并的配置 |
@@ -104,7 +104,7 @@ maibot_agent_watch/
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `plugin.enabled` | `true` | 插件总开关（关闭后宿主不激活本插件） |
-| `plugin.config_version` | `"2.1.0"` | 配置 schema 版本 |
+| `plugin.config_version` | `"2.1.1"` | 配置 schema 版本 |
 | `notification.watch_external_sessions` | `true` | 外部监听总开关。关闭时暂停所有来源的监听、通知和自动部署 |
 | `notification.watch_omp` | `true` | 监听 OMP 并部署 OMP 扩展 |
 | `notification.watch_agy` | `true` | 监听 Antigravity 并部署 AGY Hook |

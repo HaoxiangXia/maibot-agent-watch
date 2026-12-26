@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.1.1] - 2026-12-26
+
+### 安全与稳定性修复
+
+- **收紧 `/watch` 私聊权限边界**：查询详细状态（宿主机 Socket 路径、活跃会话 ID 与工作目录 `cwd`）现在要求同时满足「私聊」且「发送者 QQ 等于已配置的 `notify_user_id`」；其他私聊与群聊一律仅返回脱敏统计。
+- **外部 Hook 自动部署门控**：插件加载时若 `notify_user_id` 为空或格式无效，不再自动写入 `~/.omp`、`~/.gemini`、`~/.codex`、`~/.claude` 等外部工具配置；用户配置有效 `notify_user_id` 后通过热更新自动完成部署。
+- **依赖声明与 CI 纳入发布**：包含 `_manifest.json` / `requirements.txt` 中的显式 `markdown-it-py` 与 `Pygments` 依赖声明、缺依赖单次告警并直接回退纯文本、五文件版本一致性单测及 GitHub Actions CI。
+
 ## [2.1.0] - 2026-12-24
 
 ### 新增与优化

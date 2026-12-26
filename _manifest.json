@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "github.haoxiangxia.agent-watch",
   "plugin_type": "extension",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "name": "麦麦监工 (Agent Watch)",
   "description": "被动监听外部 OMP、AGY、Codex CLI 与 Claude Code 会话，通过 QQ 私聊提醒任务结果、异常和人工介入，并提供 /watch 状态查询",
   "author": {

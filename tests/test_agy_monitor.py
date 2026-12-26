@@ -206,6 +206,7 @@ async def test_disabled_does_not_deploy_and_enabled_merges_only_own_handlers(hom
         assert instance._binding is None and hooks.read_text() == original
         assert not (home / ".omp").exists() and not (root / "hooks").exists()
         instance.effective_config.notification.watch_external_sessions = True
+        instance.effective_config.notification.notify_user_id = "123456"
         await instance.on_config_update("self", {}, "enabled")
         merged = json.loads(hooks.read_text())
         assert merged["another-hook"] == config["another-hook"]

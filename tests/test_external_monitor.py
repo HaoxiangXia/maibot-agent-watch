@@ -86,7 +86,7 @@ def test_migrates_old_sections_and_flat_configs_without_mutation() -> None:
     config = monitor.AgentWatchConfig.model_validate(legacy)
     assert legacy == original
     assert config.model_dump() == {
-        "plugin": {"enabled": False, "config_version": "2.1.0"},
+        "plugin": {"enabled": False, "config_version": "2.1.1"},
         "notification": {
             "watch_external_sessions": False,
             "watch_omp": False,
@@ -302,6 +302,12 @@ async def test_minimal_command_uses_real_host_message_and_redacts_group_details(
     assert all(secret not in text for secret in ("session-secret", "/private/", "bridge.sock", "123456"))
     await plugin.handle_watch(stream_id="qq", matched_groups={"args": "status"}, message={"message_info": {"group_info": None}})
     text = send.await_args.args[0]
+    assert all(secret not in text for secret in ("session-secret", "/private/", "bridge.sock"))
+    await plugin.handle_watch(stream_id="qq", matched_groups={"args": "status"}, message={"message_info": {"group_info": None, "user_info": {"user_id": "999999"}}})
+    text = send.await_args.args[0]
+    assert all(secret not in text for secret in ("session-secret", "/private/", "bridge.sock"))
+    await plugin.handle_watch(stream_id="qq", matched_groups={"args": "status"}, message={"message_info": {"group_info": None, "user_info": {"user_id": "123456"}}})
+    text = send.await_args.args[0]
     assert "session-secret" in text and "/private/project-name" in text and "bridge.sock" in text
     await plugin.handle_watch(stream_id="qq", text="/watch help")
     assert "/watch help" in send.await_args.args[0]
@@ -340,3 +346,29 @@ async def test_private_delivery_accepts_only_explicit_success_and_never_resends_
     assert await plugin._safe_send_private_text("提醒", "123456")
     send.assert_awaited_with("提醒", "qq-private")
     assert api.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_hooks_wait_for_valid_notify_user_id_before_deploy(home: Path) -> None:
+    instance = monitor.create_plugin()
+    instance._plugin_config_instance = monitor.AgentWatchConfig(notification={"notify_user_id": ""})
+    try:
+        await instance.on_load()
+        assert not (home / ".omp").exists()
+        assert not (home / ".gemini").exists()
+        assert not (home / ".codex").exists()
+        assert not (home / ".claude").exists()
+
+        instance.effective_config.notification.notify_user_id = "not-a-qq"
+        await instance.on_config_update("self", {}, "invalid-recipient")
+        assert not (home / ".omp").exists()
+        assert not (home / ".claude").exists()
+
+        instance.effective_config.notification.notify_user_id = "123456"
+        await instance.on_config_update("self", {}, "valid-recipient")
+        assert (home / ".omp/agent/extensions/maibot-bridge.ts").is_file()
+        assert (home / ".gemini/config/hooks/maibot-agy-hook.py").is_file()
+        assert (home / ".codex/hooks/maibot-cli-hook.py").is_file()
+        assert (home / ".claude/hooks/maibot-cli-hook.py").is_file()
+    finally:
+        await instance.on_unload()
